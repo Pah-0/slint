@@ -176,6 +176,25 @@ mod json_encoded {
     }
 }
 
+/// `lsp_types` omits empty optional fields when serializing, which the
+/// remote preview's postcard encoding can't read back, so these travel as JSON.
+mod json_encoded {
+    use serde::{Deserialize as _, de::Error as _, ser::Error as _};
+
+    pub fn serialize<S: serde::Serializer, T: serde::Serialize>(
+        value: &T,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&serde_json::to_string(value).map_err(S::Error::custom)?)
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>, T: serde::de::DeserializeOwned>(
+        deserializer: D,
+    ) -> Result<T, D::Error> {
+        serde_json::from_str(&String::deserialize(deserializer)?).map_err(D::Error::custom)
+    }
+}
+
 /// One transport from a preview back to the LSP.
 pub trait PreviewToLsp {
     fn send(&self, message: &PreviewToLspMessage) -> Result<()>;
